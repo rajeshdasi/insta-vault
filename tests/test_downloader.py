@@ -1,0 +1,88 @@
+import pytest
+
+from app import analytics, downloader
+
+
+@pytest.mark.parametrize("url,expected", [
+    ("https://www.instagram.com/reel/ABC123/?igsh=xyz", "https://www.instagram.com/reel/ABC123/"),
+    ("instagram.com/p/Xy_-9/", "https://www.instagram.com/p/Xy_-9/"),
+    ("https://www.instagram.com/reels/ABC123", "https://www.instagram.com/reel/ABC123/"),
+    ("https://www.instagram.com/someuser/reel/ABC123/", "https://www.instagram.com/reel/ABC123/"),
+    ("  https://m.instagram.com/tv/T1/  ", "https://www.instagram.com/tv/T1/"),
+])
+def test_normalize_ok(url, expected):
+    assert downloader.normalize_url(url) == expected
+
+
+@pytest.mark.parametrize("url", [
+    "https://evil.com/reel/ABC/", "http://169.254.169.254/latest", "https://instagram.com.evil.com/reel/A/",
+    "https://www.instagram.com/someuser/", "file:///etc/passwd", "", "https://user@evil.com/reel/A/",
+])
+def test_normalize_rejects(url):
+    with pytest.raises(downloader.DownloadError):
+        downloader.normalize_url(url)
+
+
+class _Boom:
+    def __init__(self, msg):
+        self.msg = msg
+
+    def __call__(self, opts):
+        self.opts = opts
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def extract_info(self, url, download=True, **kw):
+        raise Exception(self.msg)
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("ERROR: [Instagram] ABC: Unable to download webpage: boom; please report this issue on https://x",
+     "Unable to download webpage: boom"),
+    ("ERROR: [Instagram] ABC: Requested content is not available, rate-limit reached or login required",
+     "Instagram refused the request"),
+    ("ERROR: [Instagram] ABC: This content was generated elsewhere", "This content was generated elsewhere"),
+])
+def test_error_cleanup(monkeypatch, raw, expected):
+    boom = _Boom(raw)
+    monkeypatch.setattr(downloader.yt_dlp, "YoutubeDL", boom)
+    with pytest.raises(downloader.DownloadError) as e:
+        downloader.download("instagram.com/reel/ABC", progress=lambda *a: None)
+    assert str(e.value).startswith(expected)
+    assert boom.opts["allowed_extractors"] == ["Instagram.*"]
+    assert "progress_hooks" in boom.opts
+
+
+def test_posted_at():
+    assert downloader._posted_at({"upload_date": "20250131"}) == "2025-01-31"
+    assert downloader._posted_at({"upload_date": "2025"}) is None
+    assert downloader._posted_at({}) is None
+
+
+def test_progress_hook():
+    calls = []
+    h = downloader._progress_hook(lambda *a: calls.append(a))
+    h({"status": "downloading", "downloaded_bytes": 50, "total_bytes": 100})
+    h({"status": "downloading", "downloaded_bytes": 50})  # unknown total: ignored
+    h({"status": "finished"})
+    assert calls == [("downloading", 0.5), ("processing", 1.0)]
+
+
+def test_classify_error():
+    assert analytics.classify_error("Instagram refused the request (private post, login required...)") \
+        == "Instagram blocked / login required"
+    assert analytics.classify_error("No video found in that post") == "Post has no video"
+    assert analytics.classify_error("Please paste an instagram.com post or reel link.") == "Invalid link"
+    assert analytics.classify_error("weird") == "Other"
+
+
+def test_suggest_category():
+    from app import categories
+    assert categories.suggest_category("my morning workout", ["gym"]) == "Fitness"
+    assert categories.suggest_category("hello", []) == "Other"
+    assert categories.extract_hashtags("yum #Food #pasta #food") == ["food", "pasta"]

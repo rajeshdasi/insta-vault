@@ -1,0 +1,14 @@
+services:
+  insta-vault:
+    build: .
+    env_file: .env
+    # Published on localhost only: put a reverse proxy (Caddy/nginx) with HTTPS in front.
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      # The proxy reaches the container through Docker's bridge network.
+      FORWARDED_ALLOW_IPS: "172.16.0.0/12"
+    volumes: ["vault-data:/data"]   # named volume: owned by the non-root container user
+    restart: unless-stopped
+
+volumes:
+  vault-data: {}

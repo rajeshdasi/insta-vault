@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Insta Vault</title>
+  <meta name="description" content="Save Instagram videos to your device and keep a private contact sheet of what you saved. No ads, no trackers.">
+  <meta name="theme-color" content="#10264a">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+  <!-- ===== Sign in ===== -->
+  <section id="signin" class="signin hidden" aria-labelledby="signin-title">
+    <div class="signin-copy">
+      <div class="wordmark"><span class="wordmark-mark" aria-hidden="true"></span>Insta Vault</div>
+      <h1 id="signin-title">Save the reel.<span>Keep the record.</span></h1>
+      <p class="lede">Paste an Instagram link and the video goes straight to your device.
+        Insta Vault keeps a contact sheet of what you saved — thumbnails, creators, categories — and never the videos themselves.</p>
+      <p id="signin-error" class="signin-error hidden" role="alert"></p>
+      <div class="providers" id="providers"></div>
+      <p class="signin-note">No ads. No trackers. Your sign-in is only used to keep your library yours.
+        <a href="/privacy">How we handle your data</a></p>
+    </div>
+    <div class="signin-reel" aria-hidden="true">
+      <div class="reel-col">
+        <div class="reel-frame"><div class="frame-img developing"></div><div class="edge"><span>01 ▸</span><span>0:24</span></div></div>
+        <div class="reel-frame"><div class="frame-img developing"></div><div class="edge"><span>02 ▸</span><span>0:51</span></div></div>
+        <div class="reel-frame"><div class="frame-img developing"></div><div class="edge"><span>03 ▸</span><span>1:07</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== App ===== -->
+  <div id="app" class="hidden">
+    <header class="bar">
+      <div class="wordmark"><span class="wordmark-mark" aria-hidden="true"></span>Insta Vault</div>
+      <input id="search" class="search" type="search" placeholder="Search titles, creators, #tags" aria-label="Search your library">
+      <button id="search-btn" class="search-btn" type="button" aria-label="Search your library" aria-controls="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <button id="avatar" class="avatar-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Account menu"></button>
+      <div id="menu" class="menu hidden" role="menu">
+        <div class="menu-head"><strong id="menu-name"></strong><span id="menu-sub" class="muted mono"></span></div>
+        <button role="menuitem" data-open="settings">Settings</button>
+        <a role="menuitem" id="menu-admin" class="hidden" href="/admin">Admin dashboard</a>
+        <a role="menuitem" href="/privacy">Privacy</a>
+        <button role="menuitem" id="logout">Log out</button>
+      </div>
+    </header>
+
+    <main>
+      <form id="intake" class="intake" autocomplete="off">
+        <label for="links" class="hidden">Instagram links</label>
+        <div class="intake-row">
+          <textarea id="links" rows="1" placeholder="Paste an Instagram reel or post link — add more on new lines" required></textarea>
+          <select id="intake-category" aria-label="Category for these videos">
+            <option value="">Auto category</option>
+          </select>
+          <button class="btn-primary" id="intake-btn" type="submit">Download</button>
+        </div>
+        <p class="hint" id="paste-hint">Tip: press <kbd id="paste-mod">⌘</kbd> <kbd>V</kbd> anywhere on this page to download a copied link.</p>
+      </form>
+      <div id="queue" class="queue" aria-live="polite"></div>
+
+      <div class="shelf-head">
+        <span id="summary" class="summary"></span>
+        <div class="controls">
+          <button id="fav-toggle" class="btn btn-small toggle" aria-pressed="false">★ Favorites</button>
+          <select id="sort" aria-label="Sort">
+            <option value="new">Newest saved</option>
+            <option value="old">Oldest saved</option>
+            <option value="posted">Newest posted</option>
+            <option value="long">Longest</option>
+            <option value="creator">Creator A–Z</option>
+          </select>
+          <div class="seg" role="group" aria-label="Layout">
+            <button data-view="strips" aria-pressed="true">Strips</button>
+            <button data-view="sheet" aria-pressed="false">Sheet</button>
+          </div>
+          <button id="select-toggle" class="btn btn-small toggle" aria-pressed="false">Select</button>
+        </div>
+      </div>
+      <div id="chips" class="chips" role="group" aria-label="Filter by category"></div>
+      <div id="library"></div>
+
+      <div id="empty" class="empty hidden">
+        <div class="film" aria-hidden="true"><span class="ghost-frame"></span><span class="ghost-frame"></span><span class="ghost-frame"></span></div>
+        <h3 id="empty-title">Nothing saved yet</h3>
+        <p id="empty-text">Paste an Instagram reel link above to save your first video.</p>
+      </div>
+    </main>
+
+    <div id="bulkbar" class="bulkbar hidden" role="toolbar" aria-label="Selected videos">
+      <span id="bulk-count"></span>
+      <select id="bulk-category" aria-label="Move selected to category"></select>
+      <button data-bulk="move">Move</button>
+      <button data-bulk="favorite">★ Favorite</button>
+      <button data-bulk="delete">Remove</button>
+      <button data-bulk="cancel">Done</button>
+    </div>
+  </div>
+
+  <!-- ===== Video detail ===== -->
+  <dialog id="detail" aria-labelledby="detail-title">
+    <div class="dlg-head"><h2>Saved video</h2><button class="dlg-close" data-close aria-label="Close">×</button></div>
+    <div class="dlg-body">
+      <div class="detail">
+        <div class="film"><div class="frame-img" id="detail-img"></div></div>
+        <div>
+          <h3 id="detail-title"></h3>
+          <div class="facts" id="detail-facts"></div>
+          <div class="tags" id="detail-tags"></div>
+          <p class="caption" id="detail-caption"></p>
+          <label class="field">Category
+            <select id="detail-category"></select>
+          </label>
+          <label class="field">Your note
+            <textarea id="detail-note" maxlength="2000" placeholder="Why you saved it, where you'll use it…"></textarea>
+          </label>
+          <div class="actions">
+            <button class="btn-primary" id="detail-redl">Download again</button>
+            <button class="btn" id="detail-fav">☆ Add to favorites</button>
+            <a class="btn" id="detail-open" target="_blank" rel="noopener noreferrer">Open on Instagram</a>
+            <button class="btn-danger" id="detail-del">Remove from library</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ===== Settings ===== -->
+  <dialog id="settings" aria-label="Settings">
+    <div class="dlg-head"><h2>Settings</h2><button class="dlg-close" data-close aria-label="Close">×</button></div>
+    <div class="dlg-body settings">
+      <section>
+        <h3>Sign-in methods</h3>
+        <p>Link more than one so you can always get back into your library.</p>
+        <div class="list" id="identities"></div>
+      </section>
+      <section id="legacy-section" class="hidden">
+        <h3>Bring over your old library</h3>
+        <p>Had a username and password on an earlier version? Enter them once to move those videos into this account.</p>
+        <form id="legacy-form" class="inline-form">
+          <input id="legacy-user" placeholder="Old username" autocomplete="username" required>
+          <input id="legacy-pass" type="password" placeholder="Old password" autocomplete="current-password" required>
+          <button class="btn-primary" type="submit">Move videos</button>
+        </form>
+      </section>
+      <section>
+        <h3>Categories</h3>
+        <p>Renaming updates every video in that category. Deleting moves its videos to Other.</p>
+        <div class="list" id="cat-list"></div>
+      </section>
+      <section>
+        <h3>Save straight from Instagram</h3>
+        <p>On a computer, drag this button to your bookmarks bar. Click it while watching a reel on instagram.com to download it here.</p>
+        <a class="bookmarklet" id="bookmarklet" href="#">Save to Insta Vault</a>
+        <p class="muted">On Android, install this site (browser menu → Install app) and it appears in Instagram's Share menu.</p>
+      </section>
+      <section>
+        <h3>Your data</h3>
+        <p>Export your library, or delete your account and everything stored with it.</p>
+        <div class="actions">
+          <a class="btn" href="/api/export?format=csv">Export CSV</a>
+          <a class="btn" href="/api/export?format=json">Export JSON</a>
+          <button class="btn-danger" id="delete-account">Delete account</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
+</body>
+</html>

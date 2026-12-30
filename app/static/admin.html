@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin · Insta Vault</title>
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/admin.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="wordmark"><span class="wordmark-mark" aria-hidden="true"></span>Insta Vault</div>
+      <span class="admin-tag">Admin</span>
+    </div>
+    <div class="top-actions">
+      <span id="updated" class="muted small"></span>
+      <button id="refresh" class="btn btn-small" title="Refresh now">↻ Refresh</button>
+      <a href="/" class="btn btn-small">Back to app</a>
+    </div>
+  </header>
+
+  <main id="dash" class="hidden">
+    <div class="filters">
+      <div class="seg" role="group" aria-label="Date range">
+        <button data-days="7" aria-pressed="false">7d</button>
+        <button data-days="30" aria-pressed="true">30d</button>
+        <button data-days="90" aria-pressed="false">90d</button>
+      </div>
+      <span id="range-label" class="muted small"></span>
+    </div>
+
+    <section id="tiles" class="tiles"></section>
+
+    <section class="charts">
+      <article class="panel wide">
+        <header class="panel-head">
+          <h3>Downloads per day</h3>
+          <div class="legend">
+            <span><i class="sw s1"></i>Succeeded</span>
+            <span><i class="sw s2"></i>Failed</span>
+          </div>
+        </header>
+        <div class="chart" id="chart-downloads" aria-label="Downloads per day chart. Use left and right arrow keys to read each day."></div>
+        <details><summary>Show table</summary><div id="table-downloads" class="tbl-wrap"></div></details>
+      </article>
+      <article class="panel">
+        <header class="panel-head"><h3>New sign-ups per day</h3></header>
+        <div class="chart" id="chart-signups" aria-label="New sign-ups per day chart. Use left and right arrow keys to read each day."></div>
+        <details><summary>Show table</summary><div id="table-signups" class="tbl-wrap"></div></details>
+      </article>
+      <article class="panel">
+        <header class="panel-head"><h3>Daily active users</h3></header>
+        <div class="chart" id="chart-active" aria-label="Daily active users chart. Use left and right arrow keys to read each day."></div>
+        <details><summary>Show table</summary><div id="table-active" class="tbl-wrap"></div></details>
+      </article>
+    </section>
+
+    <section class="breakdowns">
+      <article class="panel"><h3>Sign-in providers</h3><p class="sub muted">Users per linked provider</p><div id="bd-providers"></div></article>
+      <article class="panel"><h3>Logins by provider</h3><p class="sub muted">In selected range</p><div id="bd-logins"></div></article>
+      <article class="panel"><h3>Top failure reasons</h3><p class="sub muted">In selected range</p><div id="bd-errors"></div></article>
+      <article class="panel"><h3>Library categories</h3><p class="sub muted">All saved videos</p><div id="bd-categories"></div></article>
+      <article class="panel"><h3>Top creators</h3><p class="sub muted">Most saved, all users</p><div id="bd-creators"></div></article>
+    </section>
+
+    <section class="panel users">
+      <header class="panel-head">
+        <h3>Users <span id="users-count" class="muted small"></span></h3>
+        <input id="user-search" type="search" placeholder="Search users" aria-label="Search users">
+      </header>
+      <div class="tbl-wrap">
+        <table id="users-table" class="tbl">
+          <thead>
+            <tr>
+              <th data-key="name">Name</th>
+              <th data-key="providers">Sign-in</th>
+              <th data-key="created_at" class="sorted desc">Joined</th>
+              <th data-key="last_active">Last active</th>
+              <th data-key="videos" class="num">Videos</th>
+              <th data-key="downloads" class="num">Downloads</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <p id="users-empty" class="empty-note muted hidden">No users yet.</p>
+      </div>
+      <div id="users-pager" class="pager hidden">
+        <span id="users-range" class="muted small"></span>
+        <span class="muted small">Column sorting applies to this page.</span>
+        <button id="users-prev" class="btn btn-small" type="button">← Previous</button>
+        <button id="users-next" class="btn btn-small" type="button">Next →</button>
+      </div>
+    </section>
+  </main>
+
+  <section id="denied" class="denied hidden">
+    <div class="panel denied-card">
+      <h2>Admins only</h2>
+      <p class="muted" id="denied-help">Your account isn't an admin. To grant access, set <code>ADMIN_ACCOUNTS</code> in the server's
+        environment (or <code>.env</code>) to a comma-separated list of permanent sign-in IDs, then restart:</p>
+      <pre id="denied-ids"></pre>
+      <a href="/" class="btn btn-primary">Back to the app</a>
+    </div>
+  </section>
+
+  <p id="load-error" class="load-error hidden"></p>
+  <div id="tooltip" class="tooltip hidden" role="status"></div>
+</body>
+</html>
