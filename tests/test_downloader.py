@@ -86,3 +86,17 @@ def test_suggest_category():
     assert categories.suggest_category("my morning workout", ["gym"]) == "Fitness"
     assert categories.suggest_category("hello", []) == "Other"
     assert categories.extract_hashtags("yum #Food #pasta #food") == ["food", "pasta"]
+
+
+def test_nice_title():
+    from app.categories import nice_title
+    assert nice_title("Video by chef", "Best pasta ever 🍝 #food #pasta\nmore") == "Best pasta ever 🍝"
+    assert nice_title("Post by chef", "#food #pasta") == "Post by chef"
+    assert nice_title("A real title", "caption") == "A real title"
+    assert nice_title(None, "made with @blender in 5 min") == "made with @blender in 5 min"
+    long = nice_title("Video by a", "word " * 40)
+    assert long.endswith("…") and len(long) <= 91
+
+
+def test_probe_duration(sample_video):
+    assert 1.5 < downloader._probe_duration(sample_video) < 2.5

@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 
 import yt_dlp
 
+from .categories import nice_title
 from .config import settings
 
 ALLOWED_HOSTS = {"instagram.com", "www.instagram.com", "m.instagram.com", "instagr.am", "www.instagr.am"}
@@ -174,13 +175,24 @@ def download(url: str, progress=None) -> DownloadResult:
         workdir=workdir,
         video_path=video,
         thumb_path=thumb,
-        title=(info.get("title") or caption[:80] or "Instagram video").strip(),
+        title=nice_title(info.get("title"), caption),
         uploader=handle or full_name,
         uploader_name=full_name if full_name != handle else "",
         caption=caption,
-        duration=info.get("duration"),
+        duration=info.get("duration") or _probe_duration(video),
         posted_at=_posted_at(info),
     )
+
+
+def _probe_duration(video: Path) -> float | None:
+    """Instagram often omits duration; read it from the file."""
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of",
+                              "default=noprint_wrappers=1:nokey=1", str(video)],
+                             capture_output=True, text=True, timeout=20, check=True).stdout.strip()
+        return round(float(out), 2) if out else None
+    except (subprocess.SubprocessError, FileNotFoundError, ValueError):
+        return None
 
 
 def _posted_at(info: dict) -> str | None:

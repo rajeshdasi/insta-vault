@@ -36,3 +36,21 @@ def suggest_category(caption: str, hashtags: list[str]) -> str:
                 scores[cat] += 1
     best = max(scores, key=scores.get)
     return best if scores[best] > 0 else "Other"
+
+
+_GENERIC_TITLE = re.compile(r"^(video|post|reel|photo)\s+by\s+\S+$", re.I)
+
+
+def nice_title(title: str | None, caption: str | None, limit: int = 90) -> str:
+    """Instagram has no real titles (yt-dlp invents "Video by <user>"); prefer the caption's first line."""
+    title = (title or "").strip()
+    if title and not _GENERIC_TITLE.match(title):
+        return title
+    for line in (caption or "").splitlines():
+        line = re.sub(r"(^|\s)#[\w.]+", " ", line)       # drop hashtags (mentions carry meaning)
+        line = " ".join(line.split()).strip(" -–—:|·")
+        if len(line) >= 3:
+            if len(line) > limit:
+                line = line[:limit].rsplit(" ", 1)[0].rstrip(",.;:") + "…"
+            return line
+    return title or "Instagram video"

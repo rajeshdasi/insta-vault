@@ -54,7 +54,7 @@ class LegacyClaim(BaseModel):
 # ---------- helpers ----------
 def _row_to_video(r) -> dict:
     return {
-        "id": r["id"], "source_url": r["source_url"], "title": r["title"], "uploader": r["uploader"],
+        "id": r["id"], "source_url": r["source_url"], "title": categories.nice_title(r["title"], r["caption"]), "uploader": r["uploader"],
         "uploader_name": r["uploader_name"] or "", "caption": r["caption"], "hashtags": (r["hashtags"] or "").split(), "duration": r["duration"],
         "category": r["category"], "downloaded_at": r["downloaded_at"], "posted_at": r["posted_at"],
         "favorite": bool(r["favorite"]), "note": r["note"] or "",

@@ -225,6 +225,8 @@ function triggerFileDownload(url) {
   const a = h("a", { href: url, download: "" });
   document.body.append(a);
   a.click();
+  // The browser fetches the file in the background; re-check so the status flips to "Saved".
+  [2500, 8000, 20000].forEach((ms) => setTimeout(refreshJobs, ms));
   a.remove();
 }
 
@@ -273,12 +275,12 @@ function renderQueue() {
     else if (j.status === "processing") stateText = "Preparing file…";
     else if (j.status === "error") { stateText = j.error || "Download failed."; stateClass += " error"; }
     else if (j.status === "done") {
-      stateText = j.file_url ? `Ready · filed under ${j.video?.category}` : `Saved to your device · filed under ${j.video?.category}`;
+      stateText = j.file_url ? `Sending to your downloads · filed under ${j.video?.category}` : `Saved to your downloads · filed under ${j.video?.category}`;
       stateClass += " done";
     }
     const actions = h("div", { class: "job-actions" });
     if (j.status === "done" && j.file_url) {
-      actions.append(h("button", { class: "btn btn-small", text: "Save file", onclick: () => triggerFileDownload(j.file_url) }));
+      actions.append(h("button", { class: "btn btn-small", text: "Save again", onclick: () => triggerFileDownload(j.file_url) }));
     }
     if (j.status === "error" && !/doesn't look like|paste an instagram/i.test(j.error || "")) {
       actions.append(h("button", { class: "btn btn-small", text: "Try again", onclick: () => submitLinks([j.url]) }));
