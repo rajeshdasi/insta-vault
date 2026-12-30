@@ -117,7 +117,9 @@ def download(url: str, progress=None) -> DownloadResult:
     cap = settings.max_video_height
     opts = {
         "outtmpl": str(workdir / "video.%(ext)s"),
-        "format": f"bv*[height<={cap}]+ba/b[height<={cap}]/bv*+ba/b",
+        # Prefer H.264 + AAC: VP9/AV1 inside .mp4 won't play in QuickTime, Photos or on iPhone.
+        "format": (f"bv*[vcodec^=avc1][height<={cap}]+ba[acodec^=mp4a]/b[vcodec^=avc1][height<={cap}]/"
+                   f"bv*[vcodec^=avc1]+ba/bv*[height<={cap}]+ba/b[height<={cap}]/bv*+ba/b"),
         "merge_output_format": "mp4",
         "max_filesize": settings.max_video_mb * 1024 * 1024,
         "writethumbnail": True,
@@ -164,6 +166,13 @@ def download(url: str, progress=None) -> DownloadResult:
     if not video:
         shutil.rmtree(workdir, ignore_errors=True)
         raise DownloadError("No video found in that post (it may be a photo).")
+    if progress:
+        progress("processing", 1.0)
+    try:
+        video = ensure_playable(video)
+    except DownloadError:
+        shutil.rmtree(workdir, ignore_errors=True)
+        raise
     raw_thumb = next((f for f in files if f.suffix.lower() in THUMB_EXTS), None)
     thumb = _make_thumb(raw_thumb, video, workdir / "thumb_small.jpg")
 
@@ -182,6 +191,43 @@ def download(url: str, progress=None) -> DownloadResult:
         duration=info.get("duration") or _probe_duration(video),
         posted_at=_posted_at(info),
     )
+
+
+PLAYABLE_VIDEO = {"h264", "hevc"}
+PLAYABLE_AUDIO = {"aac", "mp3", "alac"}
+
+
+def _codecs(video: Path) -> dict[str, str]:
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "csv=p=0",
+                          str(video)], capture_output=True, text=True, timeout=20, check=True).stdout
+    found: dict[str, str] = {}
+    for line in out.splitlines():
+        name, _, kind = line.partition(",")
+        found.setdefault(kind.strip(), name.strip())
+    return found
+
+
+def ensure_playable(video: Path) -> Path:
+    """Re-encode to H.264/AAC MP4 when the source codec won't play on Apple devices (e.g. VP9, AV1, Opus)."""
+    try:
+        codecs = _codecs(video)
+    except (subprocess.SubprocessError, FileNotFoundError):
+        return video
+    v_ok = codecs.get("video") in PLAYABLE_VIDEO
+    a_ok = "audio" not in codecs or codecs.get("audio") in PLAYABLE_AUDIO
+    if v_ok and a_ok and video.suffix.lower() == ".mp4":
+        return video
+    out = video.with_name("video-playable.mp4")
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(video),
+           *(["-c:v", "copy"] if v_ok else ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p"]),
+           *(["-c:a", "copy"] if a_ok else ["-c:a", "aac", "-b:a", "128k"]),
+           "-movflags", "+faststart", str(out)]
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, timeout=900)
+    except (subprocess.SubprocessError, FileNotFoundError) as e:
+        raise DownloadError("Couldn't convert this video to a format your device can play.") from e
+    video.unlink(missing_ok=True)
+    return out
 
 
 def _probe_duration(video: Path) -> float | None:

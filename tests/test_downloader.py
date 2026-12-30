@@ -100,3 +100,43 @@ def test_nice_title():
 
 def test_probe_duration(sample_video):
     assert 1.5 < downloader._probe_duration(sample_video) < 2.5
+
+
+def test_vp9_is_converted_to_h264(tmp_path):
+    import subprocess
+    src = tmp_path / "video.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=160x284:rate=10", "-t", "1",
+                    "-c:v", "libvpx-vp9", "-pix_fmt", "yuv420p", str(src)], check=True)
+    assert downloader._codecs(src)["video"] == "vp9"
+    out = downloader.ensure_playable(src)
+    assert downloader._codecs(out)["video"] == "h264" and not src.exists()
+
+
+def test_h264_is_left_alone(sample_video, tmp_path):
+    import shutil
+    p = tmp_path / "video.mp4"
+    shutil.copy(sample_video, p)
+    assert downloader.ensure_playable(p) == p
+
+
+def test_format_prefers_h264(monkeypatch):
+    seen = {}
+
+    class Stop(Exception):
+        pass
+
+    class Y:
+        def __init__(self, opts):
+            seen.update(opts)
+
+        def __enter__(self):
+            raise Stop
+
+        def __exit__(self, *a):
+            return False
+    monkeypatch.setattr(downloader.yt_dlp, "YoutubeDL", Y)
+    try:
+        downloader.download("instagram.com/reel/A")
+    except Exception:
+        pass
+    assert seen["format"].startswith("bv*[vcodec^=avc1]")
